@@ -3,6 +3,9 @@ defmodule Commanded.EventStore.EventSourcingDBTestCase do
 
   alias EventSourcingDB.TestContainer
 
+  # The esdb binary version used for testing as published on the docker registry
+  @esdb_image_tag "1.3.0"
+
   setup do
     start()
   end
@@ -14,7 +17,11 @@ defmodule Commanded.EventStore.EventSourcingDBTestCase do
   end
 
   defp start(config \\ []) do
-    {:ok, container} = Testcontainers.start_container(TestContainer.new())
+    {:ok, container} =
+      Testcontainers.start_container(
+        TestContainer.new()
+        |> TestContainer.with_image_tag(@esdb_image_tag)
+      )
 
     wait_for_esdb_ready(container)
 
