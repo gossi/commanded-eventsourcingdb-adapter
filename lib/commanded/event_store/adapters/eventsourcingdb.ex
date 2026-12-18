@@ -290,30 +290,39 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB do
     ]
   end
 
-  defp handle_write_error(%EventSourcingDB.Errors.ApiError{reason: reason}, :no_stream) do
-    case reason do
-      "state conflict: precondition failed\n" -> {:error, :stream_exists}
-      "state conflict: subject not found\n" -> {:error, :stream_not_found}
-      _ -> {:error, reason}
-    end
-  end
+  # The SDK reports a failed precondition with this code on servers with the
+  # v2 API. On servers without it the SDK maps the text "state conflict:
+  # precondition failed" to the same code, but leaves "state conflict: subject
+  # not found" as plain text without a code.
+  @precondition_violated EventSourcingDB.ErrorCode.precondition_violated()
+  @subject_not_found "state conflict: subject not found"
 
-  defp handle_write_error(%EventSourcingDB.Errors.ApiError{reason: reason}, :stream_exists) do
-    case reason do
-      "state conflict: precondition failed\n" -> {:error, :stream_not_found}
-      "state conflict: subject not found\n" -> {:error, :stream_not_found}
-      _ -> {:error, reason}
-    end
-  end
-
-  defp handle_write_error(%EventSourcingDB.Errors.ApiError{reason: reason}, expected_version)
-       when is_integer(expected_version) do
-    case reason do
-      "state conflict: precondition failed\n" -> {:error, :wrong_expected_version}
-      "state conflict: subject not found\n" -> {:error, :wrong_expected_version}
-      _ -> {:error, reason}
+  defp handle_write_error(%EventSourcingDB.Errors.DbApiError{} = error, expected_version) do
+    case {precondition_failure(error), expected_version} do
+      {:precondition_failed, :no_stream} -> {:error, :stream_exists}
+      {:precondition_failed, :stream_exists} -> {:error, :stream_not_found}
+      {:precondition_failed, version} when is_integer(version) -> {:error, :wrong_expected_version}
+      {:subject_not_found, :no_stream} -> {:error, :stream_not_found}
+      {:subject_not_found, :stream_exists} -> {:error, :stream_not_found}
+      {:subject_not_found, version} when is_integer(version) -> {:error, :wrong_expected_version}
+      {_other, _expected} -> {:error, error}
     end
   end
 
   defp handle_write_error(reason, _expected_version), do: {:error, reason}
+
+  defp precondition_failure(%EventSourcingDB.Errors.DbApiError{code: @precondition_violated}) do
+    :precondition_failed
+  end
+
+  defp precondition_failure(%EventSourcingDB.Errors.DbApiError{description: description})
+       when is_binary(description) do
+    if String.starts_with?(description, @subject_not_found) do
+      :subject_not_found
+    else
+      :not_a_conflict
+    end
+  end
+
+  defp precondition_failure(%EventSourcingDB.Errors.DbApiError{}), do: :not_a_conflict
 end
