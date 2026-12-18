@@ -25,6 +25,7 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB.Subscription do
       :subscription_name,
       :start_from,
       :concurrency_limit,
+      :selector,
       :observer_pid,
       :observer_ref,
       subscribers: [],
@@ -46,6 +47,7 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB.Subscription do
         opts
       ) do
     concurrency_limit = Keyword.get(opts, :concurrency_limit, 1)
+    selector = Keyword.get(opts, :selector)
 
     state = %State{
       client: client,
@@ -55,6 +57,7 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB.Subscription do
       subscription_name: subscription_name,
       start_from: start_from,
       concurrency_limit: concurrency_limit,
+      selector: selector,
       subscribers: [{subscriber, nil}]
     }
 
@@ -193,28 +196,44 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB.Subscription do
     recorded_event =
       EventMapper.to_recorded_event(event, stream_version, state.stream_prefix, event_number)
 
-    state =
-      case state.subscribers do
-        [] ->
-          state
-
-        subscribers ->
-          {pid, _ref} = Enum.at(subscribers, rem(state.subscriber_index, length(subscribers)))
-          send(pid, {:events, [recorded_event]})
-
-          %{
-            state
-            | subscriber_index: rem(state.subscriber_index + 1, length(subscribers))
-          }
-      end
-
-    %{
+    # Skipped events still advance the stream version and observation position,
+    # but are never dispatched or tracked for acknowledgement.
+    state = %{
       state
       | stream_versions: Map.put(state.stream_versions, stream_id, stream_version),
-        last_event_id: event.id,
-        pending_acks: state.pending_acks ++ [{event_number, event.id}]
+        last_event_id: event.id
     }
+
+    if selected?(recorded_event, state) do
+      state = notify_subscribers(recorded_event, state)
+      %{state | pending_acks: state.pending_acks ++ [{event_number, event.id}]}
+    else
+      state
+    end
   end
+
+  defp notify_subscribers(recorded_event, %State{} = state) do
+    case state.subscribers do
+      [] ->
+        state
+
+      subscribers ->
+        {pid, _ref} = Enum.at(subscribers, rem(state.subscriber_index, length(subscribers)))
+        send(pid, {:events, [recorded_event]})
+
+        %{
+          state
+          | subscriber_index: rem(state.subscriber_index + 1, length(subscribers))
+        }
+    end
+  end
+
+  defp selected?(%RecordedEvent{} = event, %State{selector: selector})
+       when is_function(selector, 1) do
+    selector.(event)
+  end
+
+  defp selected?(_event, %State{}), do: true
 
   defp matches_stream?(%Event{} = event, %State{} = state) do
     cond do
