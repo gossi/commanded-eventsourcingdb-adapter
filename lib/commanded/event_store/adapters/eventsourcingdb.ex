@@ -299,13 +299,26 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB do
 
   defp handle_write_error(%EventSourcingDB.Errors.DbApiError{} = error, expected_version) do
     case {precondition_failure(error), expected_version} do
-      {:precondition_failed, :no_stream} -> {:error, :stream_exists}
-      {:precondition_failed, :stream_exists} -> {:error, :stream_not_found}
-      {:precondition_failed, version} when is_integer(version) -> {:error, :wrong_expected_version}
-      {:subject_not_found, :no_stream} -> {:error, :stream_not_found}
-      {:subject_not_found, :stream_exists} -> {:error, :stream_not_found}
-      {:subject_not_found, version} when is_integer(version) -> {:error, :wrong_expected_version}
-      {_other, _expected} -> {:error, error}
+      {:precondition_failed, :no_stream} ->
+        {:error, :stream_exists}
+
+      {:precondition_failed, :stream_exists} ->
+        {:error, :stream_not_found}
+
+      {:precondition_failed, version} when is_integer(version) ->
+        {:error, :wrong_expected_version}
+
+      {:subject_not_found, :no_stream} ->
+        {:error, :stream_not_found}
+
+      {:subject_not_found, :stream_exists} ->
+        {:error, :stream_not_found}
+
+      {:subject_not_found, version} when is_integer(version) ->
+        {:error, :wrong_expected_version}
+
+      {_other, _expected} ->
+        {:error, error}
     end
   end
 
