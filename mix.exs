@@ -1,7 +1,7 @@
 defmodule Commanded.EventStore.Adapters.EventSourcingDB.MixProject do
   use Mix.Project
 
-  @version "0.0.1"
+  @version "0.2.0"
   @source_url "https://github.com/gossi/commanded-eventsourcingdb-adapter"
 
   def project do
