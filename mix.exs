@@ -64,7 +64,7 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB.MixProject do
   defp deps do
     [
       {:commanded, "~> 1.2"},
-      {:eventsourcingdb, "~> 1.0"},
+      {:eventsourcingdb, "~> 2.5"},
       {:testcontainers, "~> 2.3.0"},
       {:typedstruct, "~> 0.5"},
 
