@@ -3,12 +3,7 @@ defmodule Commanded.EventStore.EventSourcingDBTestCase do
 
   alias EventSourcingDB.TestContainer
 
-  # The server image and the hex SDK have separate version series. The SDK
-  # is 2.5.x while the newest server image is 1.3.0. The SDK declares no
-  # supported server version, it probes the API at runtime (v1 up to server
-  # 1.2, v2 since 1.3), so the tag cannot be derived from the dependency
-  # version. Pinned to the newest server because the SDK default `latest`
-  # moves independently of this repo and broke CI when it advanced to 1.3.0.
+  # The esdb binary version used for testing as published on the docker registry
   @esdb_image_tag "1.3.0"
 
   setup do
