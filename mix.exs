@@ -65,7 +65,7 @@ defmodule Commanded.EventStore.Adapters.EventSourcingDB.MixProject do
     [
       {:commanded, "~> 1.2"},
       {:eventsourcingdb, "~> 2.5"},
-      {:testcontainers, "~> 2.4.0"},
+      {:testcontainers, "~> 2.5.0"},
       {:typedstruct, "~> 0.5"},
 
       # Test & build tooling
